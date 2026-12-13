@@ -176,8 +176,8 @@ const PUB='https://tmdprcrpvxyrrnktbccx.supabase.co/storage/v1/object/public/cat
   msg('Cargando catalogo...');
   const url=GAS_URL+'?catalogo='+q+'&fmt=json'+(q==='cliente'?'&k='+encodeURIComponent(k):'')+(amb?'&amb='+encodeURIComponent(amb):'');
   const get=u=>fetch(u).then(r=>r.json()), pub=u=>fetch(PUB+u+'?t='+Math.floor(Date.now()/60000)).then(r=>{ if(!r.ok) throw 0; return r.json(); });
-  const fast=(q==='mayoristas'||q==='final')&&!amb;
-  (fast?pub('pub-'+q+'.json').then(D=>{ if(!D||D.error||!D.cats) throw 0; return D; }).catch(()=>get(url)):get(url)).then(D=>{
+  const fast=(q==='mayoristas'||q==='final'||(q==='cliente'&&/^\w{10,40}$/.test(k)))&&!amb;
+  (fast?pub(q==='cliente'?'pub-p-'+k+'.json':'pub-'+q+'.json').then(D=>{ if(!D||D.error||!D.cats) throw 0; return D; }).catch(()=>get(url)):get(url)).then(D=>{
     if(!D||D.error){ msg(D&&D.error==='enlace'?'Este enlace ya no esta disponible. Solicita uno nuevo.':'No se pudo cargar el catalogo. Intenta de nuevo en un momento.'); return; }
     window.__D=D;
     const run=()=>{ const s=document.createElement('script'); s.textContent=document.getElementById('codigo').textContent; document.body.appendChild(s); };
