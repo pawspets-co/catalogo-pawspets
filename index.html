@@ -52,6 +52,7 @@ h1{font-size:clamp(34px,8vw,56px);line-height:1.04;margin:2px 0 6px;font-weight:
 .st button:active{background:#eee}
 .st span{min-width:24px;text-align:center;font-weight:700;font-size:13px}
 .st.on{border-color:#111}
+.op{padding:0 2px 10px}.op .gl{font:600 12px Inter,sans-serif;color:#666;margin:8px 0 4px}.op .ch{display:flex;flex-wrap:wrap;gap:6px}.op .or{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px}.op .or b{flex:1;font-weight:600}
 .chs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
 .vc{font:600 12px Inter,sans-serif;padding:7px 11px;border-radius:999px;background:#F6F1E8;color:#333;border:1px solid transparent;cursor:pointer}
 .vc.sel{background:#111;color:#fff}
@@ -103,10 +104,14 @@ if(D.marca&&D.marca.c1) document.documentElement.style.setProperty('--ac',D.marc
 if(D.marca&&D.marca.c2) document.documentElement.style.setProperty('--bt',D.marca.c2);
 const KEY='cat_'+D.t, Q={};   // Q[clave]=cantidad
 try{ Object.assign(Q,JSON.parse(localStorage.getItem(KEY)||'{}')); }catch(e){}
-const G=[], KS=[], INFO={}; let CAT=0, BQ='';
+const G=[], KS=[], INFO={}, ITEMOP={}, SEL={}; let CAT=0, BQ='';
 D.cats.forEach(c=>c.g.forEach(g=>{ g.id='g'+G.length; g.cat=c.n; G.push(g);
-  g.v.forEach(v=>{ v.k=(M&&v.s)?v.s:g.id+'~'+(v.v||''); v.i=KS.push(v.k)-1; INFO[v.k]={g:g.n,v:v.v||'',s:v.s||'',p:v.p||0,a:v.a}; }); }));
-Object.keys(Q).forEach(k=>{ if(!INFO[k]||INFO[k].a||!(Q[k]>0)) delete Q[k]; });
+  g.v.forEach(v=>{ v.k=(M&&v.s)?v.s:g.id+'~'+(v.v||''); v.i=KS.push(v.k)-1; INFO[v.k]={g:g.n,v:v.v||'',s:v.s||'',p:v.p||0,a:v.a}; if(M&&v.op&&v.op.length&&!v.a){ ITEMOP[v.k]=v.op; SEL[v.i]=v.op.map(o=>o.v[0]); } }); }));
+const comboKey=(b,vs)=>b+'#'+vs.map(x=>String(x).replace(/[#~]/g,'')).join('~');
+const comboOk=k=>{ const p=k.split('#'), op=ITEMOP[p[0]], vs=(p[1]||'').split('~'); return !!op&&vs.length===op.length&&vs.every((x,j)=>op[j].v.some(y=>y.replace(/[#~]/g,'')===x)); };
+const comboTxt=k=>{ const p=k.split('#'), op=ITEMOP[p[0]], vs=p[1].split('~'); return op.map((o,j)=>o.n+': '+(o.v.find(y=>y.replace(/[#~]/g,'')===vs[j])||vs[j])).join(' | '); };
+const ensureInfo=k=>{ if(!INFO[k]){ INFO[k]=Object.assign({},INFO[k.split('#')[0]],{o:comboTxt(k)}); } };
+Object.keys(Q).forEach(k=>{ const b=k.split('#')[0]; if(!INFO[b]||INFO[b].a||!(Q[k]>0)||(k!==b&&!comboOk(k))) delete Q[k]; else if(k!==b) ensureInfo(k); });
 const guardar=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(Q)); }catch(x){} };
 
 function tarjeta(g){
@@ -114,7 +119,7 @@ function tarjeta(g){
   let h='<article class="cd" data-q="'+esc(slug(g.n+' '+g.cat+' '+g.v.map(v=>(v.v||'')+' '+(v.s||'')).join(' ')))+'">'+foto+(g.nota?'<div class="nota">'+esc(g.nota)+'</div>':'')+'<div class="nm ser">'+esc(g.n)+'</div><div class="vs">';
   g.v.forEach(v=>{ const q=Q[v.k]||0;
     h+='<div class="v'+(v.a?' ag':'')+'"><div class="t"><b>'+esc(v.v||g.n)+'</b>'+(v.a?'<span class="ag-b">AGOTADO</span>':(v.pv?'<span class="pv-b">Preventa</span>':'')+(M&&v.s?'<small style="color:#888">'+esc(v.s)+'</small>':''))+'</div>'+(M&&v.p?'<div class="pr">'+COP(v.p)+'</div>':'')+
-      (v.a?'':'<div class="st'+(q?' on':'')+'" id="s_'+v.i+'"><button type="button" onclick="mv('+v.i+',-1)" aria-label="Quitar">−</button><span>'+q+'</span><button type="button" onclick="mv('+v.i+',1)" aria-label="Agregar">+</button></div>')+'</div>'; });
+      (v.a||ITEMOP[v.k]?'':'<div class="st'+(q?' on':'')+'" id="s_'+v.i+'"><button type="button" onclick="mv('+v.i+',-1)" aria-label="Quitar">−</button><span>'+q+'</span><button type="button" onclick="mv('+v.i+',1)" aria-label="Agregar">+</button></div>')+'</div>'+(ITEMOP[v.k]?'<div class="op" id="op_'+v.i+'">'+opHtml(v.i)+'</div>':''); });
   return h+'</div></article>';
 }
 function pintar(){
@@ -137,20 +142,31 @@ function vista(){
     let n=0; sc.querySelectorAll('.cd').forEach(c=>{ const ok=!BQ||c.dataset.q.indexOf(BQ)>-1; c.style.display=ok?'':'none'; if(ok) n++; });
     sc.style.display=(BQ?n>0:+sc.dataset.i===CAT)?'':'none'; });
 }
-function mv(i,d){ const k=KS[i], q=Math.max(0,Math.min(999,(Q[k]||0)+d)); if(q) Q[k]=q; else delete Q[k];
-  const e=$('s_'+i); if(e){ e.querySelector('span').textContent=q; e.classList.toggle('on',q>0); } guardar(); totales(); if($('cv').classList.contains('show')) carrito(); }
+function opHtml(i){ const op=ITEMOP[KS[i]], sel=SEL[i], L=op.length-1; let h='';
+  for(let j=0;j<L;j++){ h+='<div class="gl">'+esc(op[j].n)+'</div><div class="ch">'+op[j].v.map((x,xi)=>'<button type="button" class="vc'+(sel[j]===x?' sel':'')+'" onclick="selOp('+i+','+j+','+xi+')">'+esc(x)+'</button>').join('')+'</div>'; }
+  h+='<div class="gl">'+esc(op[L].n)+(L?' ('+sel.slice(0,L).map(esc).join(', ')+')':'')+'</div>';
+  op[L].v.forEach((x,xi)=>{ const q=Q[comboKey(KS[i],sel.slice(0,L).concat([x]))]||0;
+    h+='<div class="or"><b>'+esc(x)+'</b><div class="st'+(q?' on':'')+'"><button type="button" onclick="mvo('+i+','+xi+',-1)" aria-label="Quitar">−</button><span>'+q+'</span><button type="button" onclick="mvo('+i+','+xi+',1)" aria-label="Agregar">+</button></div></div>'; });
+  return h; }
+function selOp(i,j,xi){ SEL[i][j]=ITEMOP[KS[i]][j].v[xi]; $('op_'+i).innerHTML=opHtml(i); }
+function mvo(i,xi,d){ const op=ITEMOP[KS[i]], L=op.length-1; mvk(comboKey(KS[i],SEL[i].slice(0,L).concat([op[L].v[xi]])),d); }
+function mvk(k,d){ const q=Math.max(0,Math.min(999,(Q[k]||0)+d)), b=k.split('#')[0], i=KS.indexOf(b); if(q){ Q[k]=q; ensureInfo(k); } else delete Q[k];
+  if(k===b){ const e=$('s_'+i); if(e){ e.querySelector('span').textContent=q; e.classList.toggle('on',q>0); } } else { const e=$('op_'+i); if(e) e.innerHTML=opHtml(i); }
+  guardar(); totales(); if($('cv').classList.contains('show')) carrito(); }
+function mv(i,d){ mvk(KS[i],d); }
 function resumen(){ const ks=Object.keys(Q); let n=0,t=0; ks.forEach(k=>{ n+=Q[k]; t+=Q[k]*(INFO[k].p||0); }); return {ks:ks,n:n,t:t}; }
 function totales(){ const r=resumen(); $('bar').classList.toggle('show',r.n>0);
   if(r.n){ $('bn').textContent=r.ks.length+(r.ks.length===1?' producto':' productos')+' · '+r.n+' uds'+(M&&r.t?' ·':''); $('bt').textContent=(M&&r.t)?COP(r.t):''; } }
 function mensaje(){ const r=resumen(), nom=$('cn').value.trim();
-  let m=(D.t==='M'?'Hola, quiero hacer este pedido (mayoristas):':'Hola, me interesan estos productos:')+'\n'+(nom?'Cliente: '+nom+'\n':'')+'\n';
-  r.ks.forEach(k=>{ const i=INFO[k]; m+='• '+Q[k]+' × '+(i.s?i.s+' — ':'')+i.g+(i.v?' '+i.v:'')+(M&&i.p?' ('+COP(Q[k]*i.p)+')':'')+'\n'; });
-  if(M&&r.t) m+='\nTotal: '+COP(r.t); return m; }
+  const nP=new Set(r.ks.map(k=>k.split('#')[0])).size;
+  let m=(D.t==='M'?'Hola, quiero hacer este pedido (mayoristas).':'Hola, me interesan estos productos.')+'\n'+(nom?'\n*Cliente:* '+nom+'\n':'')+'\n*PEDIDO: '+nP+(nP===1?' producto, ':' productos, ')+r.n+(r.n===1?' unidad':' unidades')+'*\n';
+  r.ks.forEach((k,j)=>{ const i=INFO[k], q=Q[k]; m+='\n'+(j+1)+'. '+(i.s?'*'+i.s+'* ':'')+i.g+'\n'+(i.v?'   '+i.v+'\n':'')+(i.o?'   '+i.o+'\n':'')+'   '+(M&&i.p?q+' x '+COP(i.p)+' = '+COP(q*i.p):'Cantidad: '+q)+'\n'; });
+  if(M&&r.t) m+='\n*TOTAL: '+COP(r.t)+'*'; return m; }
 function carrito(){ const r=resumen();
   if(!r.n){ $('cl').innerHTML='<p class="vacio-c">Aún no has agregado productos.</p>'; $('ct').innerHTML=''; $('bw').className='wa off'; $('bw').removeAttribute('href'); return; }
-  $('cl').innerHTML=r.ks.map(k=>{ const i=INFO[k], v=G.reduce((a,g)=>a||g.v.find(x=>x.k===k),null);
-    return '<div class="it"><div class="t"><b>'+esc(i.g)+(i.v?' · '+esc(i.v):'')+'</b>'+(i.s?'<small>'+esc(i.s)+'</small>':'')+'</div>'+(M&&i.p?'<div class="pr">'+COP(Q[k]*i.p)+'</div>':'')+
-      '<div class="st on"><button type="button" onclick="mv('+v.i+',-1)" aria-label="Quitar">−</button><span>'+Q[k]+'</span><button type="button" onclick="mv('+v.i+',1)" aria-label="Agregar">+</button></div></div>'; }).join('');
+  $('cl').innerHTML=r.ks.map(k=>{ const i=INFO[k], ek=encodeURIComponent(k).replace(/'/g,'%27');
+    return '<div class="it"><div class="t"><b>'+esc(i.g)+(i.v?' · '+esc(i.v):'')+'</b>'+(i.s?'<small>'+esc(i.s)+'</small>':'')+(i.o?'<small>'+esc(i.o)+'</small>':'')+'</div>'+(M&&i.p?'<div class="pr">'+COP(Q[k]*i.p)+'</div>':'')+
+      '<div class="st on"><button type="button" onclick="mvk(decodeURIComponent(\''+ek+'\'),-1)" aria-label="Quitar">−</button><span>'+Q[k]+'</span><button type="button" onclick="mvk(decodeURIComponent(\''+ek+'\'),1)" aria-label="Agregar">+</button></div></div>'; }).join('');
   $('ct').innerHTML=(M&&r.t)?'<span>Total</span><span>'+COP(r.t)+'</span>':'<span>'+r.ks.length+(r.ks.length===1?' producto':' productos')+'</span><span>'+r.n+' uds</span>';
   const a=$('bw'); if(D.wa){ a.className='wa'; a.href='https://wa.me/'+D.wa+'?text='+encodeURIComponent(mensaje()); } else { a.className='wa off'; a.removeAttribute('href'); a.textContent='WhatsApp no disponible'; } }
 function abrir(){ $('cv').classList.add('show'); document.body.style.overflow='hidden'; carrito(); }
