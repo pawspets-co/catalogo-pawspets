@@ -54,6 +54,7 @@ h1{font-size:clamp(34px,8vw,56px);line-height:1.04;margin:2px 0 6px;font-weight:
 .st.on{border-color:#111}
 .op{padding:0 2px 10px}.op .gl{font:600 12px Inter,sans-serif;color:#666;margin:8px 0 4px}.op .ch{display:flex;flex-wrap:wrap;gap:6px}.op .or{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px}.op .or b{flex:1;font-weight:600}
 .nt{display:block;width:100%;box-sizing:border-box;margin:2px 0 8px;padding:8px 10px;border:1px solid #ddd;border-radius:8px;font:13px Inter,sans-serif;background:#fff}.nt:focus{outline:none;border-color:var(--ac,#888)}
+.env .gl{font:600 12px Inter,sans-serif;color:#666;margin:14px 0 6px}.ub{display:block;width:100%;padding:11px;border:1px dashed #bbb;border-radius:12px;background:#fff;font:600 13px Inter,sans-serif;cursor:pointer;margin:0 0 10px;color:#333}.ub.ok{border-style:solid;border-color:#25D366;color:#0a6b30}.fh{font:600 12px Inter,sans-serif;color:#b42318;margin:0 0 8px;min-height:0}.fh:empty{display:none}
 .chs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
 .vc{font:600 12px Inter,sans-serif;padding:7px 11px;border-radius:999px;background:#F6F1E8;color:#333;border:1px solid transparent;cursor:pointer}
 .vc.sel{background:#111;color:#fff}
@@ -95,7 +96,7 @@ h1{font-size:clamp(34px,8vw,56px);line-height:1.04;margin:2px 0 6px;font-weight:
 <body>
 <div id="app"></div>
 <div class="bar" id="bar"><button id="bo" type="button"><span class="ic">🛒</span><span class="tt"><span id="bn"></span> <b id="bt"></b></span><span class="go">Ver pedido</span></button></div>
-<div class="cv" id="cv"><div class="sh"><div class="hd"><h3 class="ser">Tu pedido</h3><button id="cx" type="button" aria-label="Cerrar">✕</button></div><div class="ls" id="cl"></div><div class="ft"><div class="tot" id="ct"></div><input id="cn" placeholder="Tu nombre (opcional)" autocomplete="name"><a class="wa" id="bw" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a><button class="vc2" id="bx" type="button">Vaciar pedido</button></div></div></div>
+<div class="cv" id="cv"><div class="sh"><div class="hd"><h3 class="ser">Tu pedido</h3><button id="cx" type="button" aria-label="Cerrar">✕</button></div><div class="ls" id="cl"></div><div class="ft"><div class="tot" id="ct"></div><input id="cn" placeholder="Tu nombre (opcional)" autocomplete="name"><div class="fh" id="fh"></div><a class="wa" id="bw" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a><button class="vc2" id="bx" type="button">Vaciar pedido</button></div></div></div>
 <script type="text/plain" id="codigo">const D=window.__D;
 const M=D.t==='M'||D.t==='P', $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -116,6 +117,24 @@ Object.keys(Q).forEach(k=>{ const b=k.split('#')[0]; if(!INFO[b]||INFO[b].a||!(Q
 const NOTA={};
 try{ Object.assign(NOTA,JSON.parse(localStorage.getItem(KEY+'_n')||'{}')); }catch(e){}
 const guardar=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(Q)); localStorage.setItem(KEY+'_n',JSON.stringify(NOTA)); }catch(x){} };
+const PEDIR=D.t==='P';   // catalogo con precios: nombre y direccion obligatorios
+const DAT={n:'',c:'',l:'',b:'',d:'',u:''};   // n nombre, c ciudad, l localidad, b barrio, d direccion, u ubicacion (enlace, opcional, no se guarda)
+try{ Object.assign(DAT,JSON.parse(localStorage.getItem(KEY+'_d')||'{}')); }catch(e){} DAT.u='';
+const guardarD=()=>{ try{ localStorage.setItem(KEY+'_d',JSON.stringify(Object.assign({},DAT,{u:''}))); }catch(x){} };
+const FALTA=()=>{ if(!PEDIR) return []; const f=[]; if(DAT.n.trim().length<3) f.push('tu nombre completo'); if(!DAT.c.trim()) f.push('ciudad'); if(!DAT.l.trim()) f.push('localidad'); if(!DAT.b.trim()) f.push('barrio'); if(DAT.d.trim().length<6) f.push('dirección completa'); return f; };
+function formHtml(){ const f=(id,ph,v,ac,mx)=>'<input id="'+id+'" type="text" maxlength="'+mx+'" autocomplete="'+ac+'" placeholder="'+ph+'" value="'+esc(v)+'" oninput="dat(\''+id+'\',this.value)">';
+  return '<div class="env"><div class="gl">Datos de entrega (obligatorios)</div>'+f('dC','Ciudad *',DAT.c,'address-level2',40)+f('dL','Localidad *',DAT.l,'address-level3',40)+f('dB','Barrio *',DAT.b,'address-level3',40)+f('dD','Dirección completa: calle, número, torre, apto *',DAT.d,'street-address',120)+
+    '<button type="button" class="ub'+(DAT.u?' ok':'')+'" id="dU" onclick="ubicar()">'+(DAT.u?'✓ Ubicación agregada (tocar para quitar)':'📍 Compartir mi ubicación (opcional)')+'</button></div>'; }
+function dat(id,v){ const m={dC:'c',dL:'l',dB:'b',dD:'d'}; DAT[m[id]]=String(v).replace(/\s+/g,' ').slice(0,120); guardarD(); waLink(); }
+function ubicar(){ if(DAT.u){ DAT.u=''; carrito(); return; }
+  if(!navigator.geolocation){ alert('Tu navegador no permite compartir la ubicación. Puedes enviar el pedido sin ella.'); return; }
+  const b=$('dU'); if(b) b.textContent='Buscando ubicación…';
+  navigator.geolocation.getCurrentPosition(p=>{ DAT.u='https://maps.google.com/?q='+p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6); carrito(); },()=>{ carrito(); alert('No se pudo obtener la ubicación. Puedes enviar el pedido sin ella.'); },{enableHighAccuracy:true,timeout:15000,maximumAge:60000}); }
+function waLink(){ const a=$('bw'), f=FALTA(), h=$('fh'); if(h) h.textContent=(PEDIR&&resumen().n&&f.length)?'Para enviar falta: '+f.join(', '):'';
+  if(!resumen().n){ a.className='wa off'; a.removeAttribute('href'); return; }
+  if(!D.wa){ a.className='wa off'; a.removeAttribute('href'); a.textContent='WhatsApp no disponible'; return; }
+  if(f.length){ a.className='wa off'; a.removeAttribute('href'); return; }
+  a.className='wa'; a.href='https://wa.me/'+D.wa+'?text='+encodeURIComponent(mensaje()); }
 function nota(i,t){ const k=KS[i]; t=String(t||'').replace(/\s+/g,' ').slice(0,60); if(t.trim()) NOTA[k]=t.trim(); else delete NOTA[k]; guardar(); if($('cv').classList.contains('show')) carrito(); }
 
 function tarjeta(g){
@@ -161,22 +180,23 @@ function mv(i,d){ mvk(KS[i],d); }
 function resumen(){ const ks=Object.keys(Q); let n=0,t=0; ks.forEach(k=>{ n+=Q[k]; t+=Q[k]*(INFO[k].p||0); }); return {ks:ks,n:n,t:t}; }
 function totales(){ const r=resumen(); $('bar').classList.toggle('show',r.n>0);
   if(r.n){ $('bn').textContent=r.ks.length+(r.ks.length===1?' producto':' productos')+' · '+r.n+' uds'+(M&&r.t?' ·':''); $('bt').textContent=(M&&r.t)?COP(r.t):''; } }
-function mensaje(){ const r=resumen(), nom=$('cn').value.trim();
+function mensaje(){ const r=resumen(), nom=PEDIR?DAT.n.trim():$('cn').value.trim();
   const nP=new Set(r.ks.map(k=>k.split('#')[0])).size;
-  let m=(D.t==='M'?'Hola, quiero hacer este pedido (mayoristas).':'Hola, me interesan estos productos.')+'\n'+(nom?'\n*Cliente:* '+nom+'\n':'')+'\n*PEDIDO: '+nP+(nP===1?' producto, ':' productos, ')+r.n+(r.n===1?' unidad':' unidades')+'*\n';
+  let m=(D.t==='M'?'Hola, quiero hacer este pedido (mayoristas).':'Hola, me interesan estos productos.')+'\n'+(nom?'\n*Cliente:* '+nom+'\n'+(PEDIR?'*Ciudad:* '+DAT.c.trim()+'\n*Localidad:* '+DAT.l.trim()+'\n*Barrio:* '+DAT.b.trim()+'\n*Dirección:* '+DAT.d.trim()+'\n'+(DAT.u?'*Ubicación:* '+DAT.u+'\n':''):''):'')+'\n*PEDIDO: '+nP+(nP===1?' producto, ':' productos, ')+r.n+(r.n===1?' unidad':' unidades')+'*\n';
   r.ks.forEach((k,j)=>{ const i=INFO[k], q=Q[k]; m+='\n'+(j+1)+'. '+(i.s?'*'+i.s+'* ':'')+i.g+'\n'+(i.v?'   '+i.v+'\n':'')+(i.o?'   '+i.o+'\n':'')+(NOTA[k]?'   Color/detalle: '+NOTA[k]+'\n':'')+'   '+(M&&i.p?q+' x '+COP(i.p)+' = '+COP(q*i.p):'Cantidad: '+q)+'\n'; });
   if(M&&r.t) m+='\n*TOTAL: '+COP(r.t)+'*'; return m; }
 function carrito(){ const r=resumen();
   if(!r.n){ $('cl').innerHTML='<p class="vacio-c">Aún no has agregado productos.</p>'; $('ct').innerHTML=''; $('bw').className='wa off'; $('bw').removeAttribute('href'); return; }
   $('cl').innerHTML=r.ks.map(k=>{ const i=INFO[k], ek=encodeURIComponent(k).replace(/'/g,'%27');
     return '<div class="it"><div class="t"><b>'+esc(i.g)+(i.v?' · '+esc(i.v):'')+'</b>'+(i.s?'<small>'+esc(i.s)+'</small>':'')+(i.o?'<small>'+esc(i.o)+'</small>':'')+(NOTA[k]?'<small>Color/detalle: '+esc(NOTA[k])+'</small>':'')+'</div>'+(M&&i.p?'<div class="pr">'+COP(Q[k]*i.p)+'</div>':'')+
-      '<div class="st on"><button type="button" onclick="mvk(decodeURIComponent(\''+ek+'\'),-1)" aria-label="Quitar">−</button><span>'+Q[k]+'</span><button type="button" onclick="mvk(decodeURIComponent(\''+ek+'\'),1)" aria-label="Agregar">+</button></div></div>'; }).join('');
+      '<div class="st on"><button type="button" onclick="mvk(decodeURIComponent(\''+ek+'\'),-1)" aria-label="Quitar">−</button><span>'+Q[k]+'</span><button type="button" onclick="mvk(decodeURIComponent(\''+ek+'\'),1)" aria-label="Agregar">+</button></div></div>'; }).join('')+(PEDIR?formHtml():'');
   $('ct').innerHTML=(M&&r.t)?'<span>Total</span><span>'+COP(r.t)+'</span>':'<span>'+r.ks.length+(r.ks.length===1?' producto':' productos')+'</span><span>'+r.n+' uds</span>';
-  const a=$('bw'); if(D.wa){ a.className='wa'; a.href='https://wa.me/'+D.wa+'?text='+encodeURIComponent(mensaje()); } else { a.className='wa off'; a.removeAttribute('href'); a.textContent='WhatsApp no disponible'; } }
+  waLink(); }
 function abrir(){ $('cv').classList.add('show'); document.body.style.overflow='hidden'; carrito(); }
 function cerrar(){ $('cv').classList.remove('show'); document.body.style.overflow=''; }
 $('bo').onclick=abrir; $('cx').onclick=cerrar; $('cv').onclick=e=>{ if(e.target===$('cv')) cerrar(); };
-$('cn').addEventListener('input',()=>{ if(D.wa) $('bw').href='https://wa.me/'+D.wa+'?text='+encodeURIComponent(mensaje()); });
+if(PEDIR){ $('cn').placeholder='Tu nombre completo (obligatorio) *'; $('cn').value=DAT.n; }
+$('cn').addEventListener('input',()=>{ if(PEDIR){ DAT.n=$('cn').value.replace(/\s+/g,' ').slice(0,60); guardarD(); } waLink(); });
 $('bx').onclick=()=>{ Object.keys(Q).forEach(k=>delete Q[k]); try{ localStorage.removeItem(KEY); }catch(e){} document.querySelectorAll('.st').forEach(e=>{ e.classList.remove('on'); const sp=e.querySelector('span'); if(sp) sp.textContent=0; }); totales(); cerrar(); };
 function ambiente(){ const a=D.amb; if(!a) return;
   if(a.fondo){ const f=document.createElement('div'); f.className='fondo'; f.style.backgroundImage='linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)),url("'+String(a.fondo).replace(/"/g,'%22')+'")'; document.body.appendChild(f); }
