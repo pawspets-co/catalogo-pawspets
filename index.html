@@ -98,7 +98,7 @@ h1{font-size:clamp(34px,8vw,56px);line-height:1.04;margin:2px 0 6px;font-weight:
 <div class="bar" id="bar"><button id="bo" type="button"><span class="ic">🛒</span><span class="tt"><span id="bn"></span> <b id="bt"></b></span><span class="go">Ver pedido</span></button></div>
 <div class="cv" id="cv"><div class="sh"><div class="hd"><h3 class="ser">Tu pedido</h3><button id="cx" type="button" aria-label="Cerrar">✕</button></div><div class="ls" id="cl"></div><div class="ft"><div class="tot" id="ct"></div><input id="cn" placeholder="Tu nombre (opcional)" autocomplete="name"><div class="fh" id="fh"></div><a class="wa" id="bw" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a><button class="vc2" id="bx" type="button">Vaciar pedido</button></div></div></div>
 <script type="text/plain" id="codigo">const D=window.__D;
-const M=D.t==='M'||D.t==='P', $=id=>document.getElementById(id);
+const M=D.t==='M'||D.t==='P'||D.t==='F', $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COP=n=>'$'+Math.round(n).toLocaleString('es-CO');
 const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -117,7 +117,7 @@ Object.keys(Q).forEach(k=>{ const b=k.split('#')[0]; if(!INFO[b]||INFO[b].a||!(Q
 const NOTA={};
 try{ Object.assign(NOTA,JSON.parse(localStorage.getItem(KEY+'_n')||'{}')); }catch(e){}
 const guardar=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(Q)); localStorage.setItem(KEY+'_n',JSON.stringify(NOTA)); }catch(x){} };
-const PEDIR=D.t==='P';   // catalogo con precios: nombre y direccion obligatorios
+const PEDIR=D.t==='P'||D.t==='F';   // catalogo con precios: nombre y direccion obligatorios
 const DAT={n:'',c:'',l:'',b:'',d:'',u:''};   // n nombre, c ciudad, l localidad, b barrio, d direccion, u ubicacion (enlace, opcional, no se guarda)
 try{ Object.assign(DAT,JSON.parse(localStorage.getItem(KEY+'_d')||'{}')); }catch(e){} DAT.u='';
 const guardarD=()=>{ try{ localStorage.setItem(KEY+'_d',JSON.stringify(Object.assign({},DAT,{u:''}))); }catch(x){} };
@@ -142,7 +142,7 @@ function tarjeta(g){
   let h='<article class="cd" data-q="'+esc(slug(g.n+' '+g.cat+' '+g.v.map(v=>(v.v||'')+' '+(v.s||'')).join(' ')))+'">'+foto+(g.nota?'<div class="nota">'+esc(g.nota)+'</div>':'')+'<div class="nm ser">'+esc(g.n)+'</div><div class="vs">';
   g.v.forEach(v=>{ const q=Q[v.k]||0;
     h+='<div class="v'+(v.a?' ag':'')+'"><div class="t"><b>'+esc(v.v||g.n)+'</b>'+(v.a?'<span class="ag-b">AGOTADO</span>':(v.pv?'<span class="pv-b">Preventa</span>':'')+(M&&v.s?'<small style="color:#888">'+esc(v.s)+'</small>':''))+'</div>'+(M&&v.p?'<div class="pr">'+COP(v.p)+'</div>':'')+
-      (v.a||ITEMOP[v.k]?'':'<div class="st'+(q?' on':'')+'" id="s_'+v.i+'"><button type="button" onclick="mv('+v.i+',-1)" aria-label="Quitar">−</button><span>'+q+'</span><button type="button" onclick="mv('+v.i+',1)" aria-label="Agregar">+</button></div>')+'</div>'+((D.t==='P'&&!v.a&&!ITEMOP[v.k])?'<input class="nt" type="text" maxlength="60" autocomplete="off" placeholder="Color o detalle (opcional)" value="'+esc(NOTA[v.k]||'')+'" oninput="nota('+v.i+',this.value)">':'')+(ITEMOP[v.k]?'<div class="op" id="op_'+v.i+'">'+opHtml(v.i)+'</div>':''); });
+      (v.a||ITEMOP[v.k]?'':'<div class="st'+(q?' on':'')+'" id="s_'+v.i+'"><button type="button" onclick="mv('+v.i+',-1)" aria-label="Quitar">−</button><span>'+q+'</span><button type="button" onclick="mv('+v.i+',1)" aria-label="Agregar">+</button></div>')+'</div>'+((PEDIR&&!v.a&&!ITEMOP[v.k])?'<input class="nt" type="text" maxlength="60" autocomplete="off" placeholder="Color o detalle (opcional)" value="'+esc(NOTA[v.k]||'')+'" oninput="nota('+v.i+',this.value)">':'')+(ITEMOP[v.k]?'<div class="op" id="op_'+v.i+'">'+opHtml(v.i)+'</div>':''); });
   return h+'</div></article>';
 }
 function pintar(){
@@ -197,7 +197,14 @@ function cerrar(){ $('cv').classList.remove('show'); document.body.style.overflo
 $('bo').onclick=abrir; $('cx').onclick=cerrar; $('cv').onclick=e=>{ if(e.target===$('cv')) cerrar(); };
 if(PEDIR){ $('cn').placeholder='Tu nombre completo (obligatorio) *'; $('cn').value=DAT.n; }
 $('cn').addEventListener('input',()=>{ if(PEDIR){ DAT.n=$('cn').value.replace(/\s+/g,' ').slice(0,60); guardarD(); } waLink(); });
-$('bx').onclick=()=>{ Object.keys(Q).forEach(k=>delete Q[k]); try{ localStorage.removeItem(KEY); }catch(e){} document.querySelectorAll('.st').forEach(e=>{ e.classList.remove('on'); const sp=e.querySelector('span'); if(sp) sp.textContent=0; }); totales(); cerrar(); };
+function vaciar(){ Object.keys(Q).forEach(k=>delete Q[k]); Object.keys(NOTA).forEach(k=>delete NOTA[k]); DAT.u='';
+  try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY+'_n'); }catch(e){}
+  document.querySelectorAll('.st').forEach(e=>{ e.classList.remove('on'); const sp=e.querySelector('span'); if(sp) sp.textContent=0; });
+  document.querySelectorAll('input.nt').forEach(e=>{ e.value=''; });
+  Object.keys(ITEMOP).forEach(k=>{ const i=KS.indexOf(k), e=$('op_'+i); if(e) e.innerHTML=opHtml(i); });
+  totales(); cerrar(); }
+$('bx').onclick=vaciar;
+$('bw').addEventListener('click',()=>{ if($('bw').classList.contains('off')||!$('bw').getAttribute('href')) return; setTimeout(vaciar,500); });
 function ambiente(){ const a=D.amb; if(!a) return;
   if(a.fondo){ const f=document.createElement('div'); f.className='fondo'; f.style.backgroundImage='linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.5)),url("'+String(a.fondo).replace(/"/g,'%22')+'")'; document.body.appendChild(f); }
   if(a.deco){ for(let i=0;i<14;i++){ const e=document.createElement('span'); e.className='cae'; e.textContent=a.deco; e.style.left=(Math.random()*96)+'vw'; e.style.fontSize=(14+Math.random()*14)+'px'; e.style.animationDuration=(10+Math.random()*10)+'s'; e.style.animationDelay='-'+(Math.random()*16)+'s'; document.body.appendChild(e); } } }
